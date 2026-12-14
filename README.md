@@ -1,69 +1,68 @@
 # market-memory
 
-금융 시계열에 **기억(장기 의존성)** 이나 **저차원 비선형 구조(카오스)** 가 있는지 확인한 저장소.
-2025-2 투자공학 과제(허스트 지수, 리아프노프 지수·상관차원)를 다시 계산하고, 원본에 없던 **통계적 비교 기준**을 붙였다.
-숫자는 모두 `notebooks/` 실행 결과(`results/`)에서 가져왔다.
+**Do financial returns remember their past, and is gold price behaviour chaotic? A re-test of two classic claims against proper null models.**
 
-## 한눈에 보기
+This repository reproduces a fall-2025 Investment Engineering assignment (Hurst exponent; correlation dimension and Lyapunov exponent) and replaces its weak comparison (actual vs **one** shuffled series) with null distributions and surrogate tests. Every number below comes from `notebooks/` and is saved in `results/`.
 
-| 질문 | 방법 | 결과 |
+## At a glance
+
+| Question | Method | Result |
 |---|---|---|
-| 수익률에 장기 기억이 있나 | R/S 허스트 지수, 수익률 순서 500회 섞기로 만든 귀무분포와 비교(단측 p) | 39개 검정 중 7개 유의. Bitcoin은 일·주·월 모두 유의, 지수·대형주는 대부분 구별 안 됨 |
-| H = 0.5 기준이 맞나 | 섞은 계열의 H 평균 확인 | 섞어도 H가 0.541 – 0.569. 0.5와 비교하면 기억이 있는 것처럼 보이는 소표본 편향 |
-| 금 가격이 저차원 카오스인가 | 상관차원(Grassberger–Procaccia), Rosenstein 리아프노프 지수, 섞기·위상 무작위화 대리계열 19개씩 | 섞기와는 다르지만 위상 무작위화와 구별 안 됨(D2 p = 0.10, λ p = 0.25) |
+| Do returns have long memory? | R/S Hurst exponent on 13 assets × 3 frequencies; null distribution from 500 shuffles; Benjamini–Hochberg correction across 39 tests | 7 of 39 tests have p < 0.05 (Bitcoin at all 3 frequencies, Ethereum at 2). **None survive multiple-testing correction** (smallest q = 0.18) |
+| Is H = 0.5 the right benchmark? | Mean H of shuffled (memoryless) series | Shuffled series give H = 0.541 – 0.569 on average. Comparing with 0.5 makes everything look persistent |
+| Was the original method reliable? | Place the original single-shuffle values in the 500-shuffle distribution | 25 of 26 single-shuffle values fall inside the 95% band. Of 12 cases the original read as "memory", 4 hold up |
+| Is gold low-dimensional chaos? | Correlation dimension (Grassberger–Procaccia) and Rosenstein Lyapunov exponent vs 19 shuffled and 19 phase-randomized surrogates | Different from shuffled, **not** different from phase-randomized at m = 10 (D2 p = 0.10, λ p = 0.25). The structure is linear autocorrelation, not chaos |
 
-**결론:** 원본 과제의 "기억이 있다", "카오스다" 결론 대부분은 비교 기준이 약해서 나온 것이다. 적절한 귀무가설과 비교하면 가상자산의 추세 지속성만 남는다.
+**Takeaway:** most "memory" and "chaos" in the original work came from the benchmark, not the data. With the right null, equity indices and large caps look like random walks, crypto shows consistent but statistically fragile persistence, and gold shows no evidence of low-dimensional chaos.
 
-## 1. 문제
+## 1. Problem
 
-- 수익률이 랜덤워크(H = 0.5)와 다른가? 다르면 추세 지속(H > 0.5)인가 평균 회귀(H < 0.5)인가.
-- 가격 변동이 적은 수의 변수로 움직이는 결정론적 비선형 계(카오스)인가, 아니면 잡음인가.
+- **Long memory.** Is the Hurst exponent H of log returns different from a memoryless series? H > 0.5 would mean trends persist; H < 0.5 would mean they revert. If returns have memory, past returns contain information about future ones, which matters for momentum strategies and for scaling risk across horizons (the square-root-of-time rule assumes no memory).
+- **Chaos.** Is the gold price driven by a low-dimensional deterministic system (in principle short-term predictable) or by noise?
 
-원본 과제는 "실제 값 vs 한 번 섞은 값"을 비교해 결론을 냈다. 섞기 한 번은 우연에 따라 값이 크게 달라진다. 그래서 **비교 기준을 분포로 바꾸는 것**이 이 저장소의 핵심이다.
+The original assignment answered both by comparing the actual value with a single shuffled copy. One shuffle is one random draw; it can land anywhere. The core change here is to **compare against a distribution**, and for chaos, against a null that keeps the autocorrelation.
 
-## 2. 데이터
+## 2. Data
 
-| 분석 | 대상 | 주기 | 기간 |
+| Analysis | Series | Frequency | Period |
 |---|---|---|---|
-| 허스트 지수 | S&P 500, NASDAQ, KOSPI, Apple, Google, Intel, Coca-Cola, NVIDIA, Tesla, 삼성전자, SK하이닉스, Bitcoin, Ethereum | 일·주·월 로그수익률 | 상장·시작일 – 2024-12 (S&P 500 일간 11,343개 … Ethereum 월간 85개) |
-| 상관차원·리아프노프 | 금 선물(GC=F), 미국 CPI(FRED CPIAUCSL) | 월간 추세 제거 가격 / 일간 로그수익률 | 2000-08 – 2025-08 (N=301) / 2017-10-30 – 2025-10-13 (N=2,000) |
+| Hurst | S&P 500, NASDAQ, KOSPI, Apple, Google, Intel, Coca-Cola, NVIDIA, Tesla, Samsung Electronics, SK hynix, Bitcoin, Ethereum | Daily, weekly, monthly log returns | Listing / first available date to 2024-12. From 11,343 daily returns (S&P 500) to 85 monthly returns (Ethereum) |
+| Chaos | Gold futures (GC=F), US CPI (FRED CPIAUCSL) | Monthly detrended price; daily log returns | 2000-08 – 2025-08 (N = 301); 2017-10-30 – 2025-10-13 (N = 2,000) |
 
-출처: Yahoo Finance 종가, FRED. 원본 과제에서 받은 CSV를 쓴다. 데이터는 저장소에 넣지 않으며 `scripts/download_data.py`로 다시 받을 수 있다(재다운로드 시 수정주가 갱신으로 값이 조금 달라질 수 있다).
+Source: Yahoo Finance closes and FRED, the same CSVs used in the assignment. Data is not committed; `scripts/download_data.py` downloads it again (adjusted prices may differ slightly after vendor revisions).
 
-## 3. 방법
+## 3. Methods
 
-### 3-1. 허스트 지수 (R/S 분석)
+### 3-1. Hurst exponent
 
-| 단계 | 내용 | 이유 |
+| Step | Detail | Why |
 |---|---|---|
-| R/S 계산 | 로그수익률을 구간 크기 10 – n/2(로그 간격 20개)로 나눠 구간별 재조정 범위 R/S의 평균을 구하고, log(R/S) – log(구간 크기) 기울기를 H로 둔다 | 원본과 같은 방법. 원본 값 재현을 먼저 확인한다 |
-| 비교 기준 | 수익률 순서를 **500번** 섞어 H의 귀무분포(기억 없음)를 만든다. p값 = 섞은 H가 실제 H 이상인 비율(단측) | 섞어도 분포는 같고 시간 순서만 사라진다. R/S는 표본이 작으면 0.5보다 크게 나오는 편향이 있어서, 0.5가 아니라 이 분포와 비교해야 한다 |
+| R/S estimate | Split returns into windows of 20 log-spaced sizes from 10 to n/2, average the rescaled range per size, H = slope of log(R/S) on log(size) | Same as the original, so the original numbers can be reproduced first |
+| Null distribution | Shuffle the return order 500 times; one-sided p = share of shuffled H ≥ actual H | Shuffling keeps the return distribution and removes only time order. R/S is biased upward in finite samples, so the right benchmark is this distribution, not 0.5 |
+| Multiple testing | Benjamini–Hochberg false discovery rate across all 39 tests | With 39 tests, 1.95 results with p < 0.05 are expected by chance alone |
 
-### 3-2. 상관차원·리아프노프 지수
+### 3-2. Correlation dimension and Lyapunov exponent
 
-| 단계 | 내용 | 이유 |
+| Step | Detail | Why |
 |---|---|---|
-| 추세 제거 | 금 월간 로그가격을 log CPI와 시간 추세에 회귀한 잔차 | 원본과 같은 전처리. 물가·장기 추세를 빼고 남은 변동만 본다 |
-| 상관차원 D2(m) | 지연 임베딩(m = 1 – 10), 체비쇼프 거리 상관적분 C(r)의 log-log 기울기(C가 0.001 – 0.1인 구간) | 결정론적 계면 m이 커져도 D2가 일정 값에서 포화하고, 잡음이면 m을 따라 계속 증가한다 |
-| 최대 리아프노프 지수 | Rosenstein(1993): 최근접 이웃 궤적의 평균 로그 발산 기울기(m=5, τ=2, t = 1 – 10) | 양수면 초기 조건에 민감(카오스의 필요조건) |
-| 비교 기준 | 대리계열 19개씩 두 종류: **섞기**(원본 방식)와 **위상 무작위화**(추가) | 섞기는 자기상관까지 없앤다. 위상 무작위화는 자기상관(파워 스펙트럼)을 그대로 두고 비선형 구조만 없앤다. 실제 계열이 위상 무작위화와도 달라야 비선형 구조의 증거가 된다. 19개 순위 검정의 최소 p = 0.05 |
+| Detrending | Monthly log gold price regressed on log CPI and a time trend; residual kept | Same as the original: removes inflation and the long-run trend |
+| Correlation dimension D2(m) | Delay embedding m = 1 – 10; Chebyshev-distance correlation integral C(r); D2 = log-log slope where C is between 0.001 and 0.1 | For a deterministic system D2 saturates as m grows; for noise it keeps rising with m |
+| Largest Lyapunov exponent | Rosenstein (1993): slope of the mean log divergence of nearest-neighbour trajectories (m = 5, τ = 2, t = 1 – 10) | A positive value means sensitivity to initial conditions, a necessary condition for chaos |
+| Surrogates | 19 shuffled (as in the original) and 19 phase-randomized series | Shuffling also destroys autocorrelation. Phase randomization keeps the power spectrum (autocorrelation) and destroys only non-linear structure. Evidence for chaos requires a difference from **both**. 19 surrogates give a minimum rank p of 0.05 |
 
-**실행 전에 기대한 결과**
-- 지수·대형주는 H가 귀무분포와 구별되지 않을 것(효율적 시장). 가상자산처럼 역사가 짧고 개인 비중이 큰 자산은 H가 높을 수 있다.
-- 금의 추세 제거 가격은 섞은 계열보다 D2가 낮겠지만, 자기상관이 강한 계열이라 그 차이 대부분은 선형 자기상관 때문일 것.
+## 4. Results
 
-## 4. 결과
+### 4-1. Reproducing the original (`results/hurst_original_check.csv`)
 
-### 4-1. 원본 재현
+- **24 of 26** original Hurst values (weekly and monthly, 13 assets) are reproduced to four decimals. The two exceptions are SK hynix (weekly 0.5336 → 0.5590, monthly 0.5320 → 0.5575); the cause was not identified.
+- **25 of 26** of the original single-shuffle values fall inside the 500-shuffle 95% band, so they were ordinary random draws, not a stable benchmark.
+- The original read "H above the single shuffle" as memory in 12 of 26 cases. Against the 500-shuffle null, **4** of those 12 are significant at 5%.
 
-- 원본 PPT의 R/S 값 26개(주·월 × 13자산) 중 **24개가 소수 넷째 자리까지 같다**. SK하이닉스 2개만 차이(주간 0.5336→0.5590, 월간 0.5320→0.5575). 원인은 확인하지 못했다.
-- 원본의 "한 번 섞은 값" 26개 중 25개가 500회 섞기 95% 구간 안에 있다. 즉 한 번 섞은 값은 우연의 범위 안에서 흔들린 값이다.
+### 4-2. Hurst exponents against the null (`results/hurst_table.csv`)
 
-### 4-2. 허스트 지수 (`results/hurst_summary.md`)
+Cells: H (shuffle mean, one-sided p). `*` = p < 0.05.
 
-표 값: H (섞기 500회 평균, 단측 p). `*` = p < 0.05.
-
-| 자산 | 일간 | 주간 | 월간 |
+| Asset | Daily | Weekly | Monthly |
 |---|---|---|---|
 | S&P 500 | 0.540 (0.537, 0.465) | 0.555 (0.548, 0.397) | 0.610 (0.565, 0.198) |
 | NASDAQ | 0.575 (0.538, 0.036) * | 0.576 (0.548, 0.152) | 0.612 (0.562, 0.164) |
@@ -74,47 +73,94 @@
 | Coca-Cola | 0.495 (0.537, 0.976) | 0.499 (0.546, 0.956) | 0.524 (0.567, 0.828) |
 | NVIDIA | 0.546 (0.540, 0.393) | 0.561 (0.552, 0.371) | 0.571 (0.567, 0.485) |
 | Tesla | 0.577 (0.546, 0.106) | 0.599 (0.558, 0.158) | 0.706 (0.576, 0.044) * |
-| 삼성전자 | 0.520 (0.542, 0.832) | 0.518 (0.552, 0.846) | 0.520 (0.566, 0.770) |
-| SK하이닉스 | 0.550 (0.542, 0.347) | 0.559 (0.551, 0.391) | 0.558 (0.568, 0.597) |
+| Samsung Electronics | 0.520 (0.542, 0.832) | 0.518 (0.552, 0.846) | 0.520 (0.566, 0.770) |
+| SK hynix | 0.550 (0.542, 0.347) | 0.559 (0.551, 0.391) | 0.558 (0.568, 0.597) |
 | Bitcoin | 0.606 (0.547, 0.006) * | 0.655 (0.563, 0.014) * | 0.789 (0.583, 0.020) * |
 | Ethereum | 0.603 (0.548, 0.014) * | 0.666 (0.568, 0.028) * | 0.765 (0.582, 0.070) |
 
-- **섞은 계열의 H 평균이 0.5보다 높다**: 일간 0.541, 주간 0.553, 월간 0.569(13자산 평균). R/S의 소표본 편향이다. 0.5와 비교하면 기억이 있는 것처럼 보인다.
-- 원본은 S&P 500(월간 0.6102)·KOSPI(0.5765)가 "biased random walk"라고 결론냈다. 귀무분포와 비교하면 p = 0.198, 0.439로 **구별되지 않는다**.
-- 39개 검정 중 7개가 p < 0.05다(우연만으로 기대되는 수 39 × 0.05 = 1.95개). Bitcoin은 세 주기 모두, Ethereum은 일·주간에서 유의했다. 가상자산의 추세 지속성은 비교 기준을 바꿔도 남는다.
+**By frequency** (`results/hurst_by_frequency.csv`)
+
+| Frequency | Mean actual H | Mean shuffled H | Null std (range across assets) | p < 0.05 | BH q < 0.10 |
+|---|---|---|---|---|---|
+| Daily | 0.5494 | 0.5410 | 0.018 – 0.026 | 3 / 13 | 0 |
+| Weekly | 0.5657 | 0.5531 | 0.027 – 0.053 | 2 / 13 | 0 |
+| Monthly | 0.6060 | 0.5692 | 0.048 – 0.118 | 2 / 13 | 0 |
+
+**The seven p < 0.05 results**
+
+| Frequency | Asset | H | Shuffle mean | Excess | p | BH q |
+|---|---|---|---|---|---|---|
+| Daily | Bitcoin | 0.6063 | 0.5468 | +0.0595 | 0.006 | 0.182 |
+| Daily | Ethereum | 0.6033 | 0.5477 | +0.0556 | 0.014 | 0.182 |
+| Daily | NASDAQ | 0.5748 | 0.5383 | +0.0365 | 0.036 | 0.234 |
+| Weekly | Bitcoin | 0.6553 | 0.5625 | +0.0928 | 0.014 | 0.182 |
+| Weekly | Ethereum | 0.6655 | 0.5685 | +0.0970 | 0.028 | 0.218 |
+| Monthly | Bitcoin | 0.7886 | 0.5825 | +0.2060 | 0.020 | 0.195 |
+| Monthly | Tesla | 0.7061 | 0.5758 | +0.1303 | 0.044 | 0.245 |
+
+What this shows:
+
+- **The 0.5 benchmark is wrong for R/S.** Memoryless shuffled series average 0.541 (daily), 0.553 (weekly) and 0.569 (monthly). The original concluded that the S&P 500 (monthly 0.6102) and KOSPI (0.5765) are biased random walks; against the null their p-values are 0.198 and 0.439.
+- **Lower frequency means wider null bands.** The null standard deviation grows from 0.018 – 0.026 (daily) to 0.048 – 0.118 (monthly), because monthly series are short. A monthly H of 0.70 can be noise; Ethereum's monthly 0.765 (85 returns) has p = 0.070.
+- **Indices and large caps are consistent with no memory.** S&P 500, KOSPI, Apple, Google, Intel, Coca-Cola, NVIDIA, Samsung Electronics and SK hynix are insignificant at every frequency. Coca-Cola, Intel, Google and Samsung Electronics sit below their null means at all three frequencies (mild mean reversion, not significant).
+- **Crypto is the only consistent signal.** Bitcoin is significant at all three frequencies and Ethereum at two, with the largest excess H. Taken together, 7 significant results out of 39 would occur with probability 0.003 if all tests were independent and memoryless. But the tests are not independent (the same asset appears three times), and after Benjamini–Hochberg correction no single test survives (smallest q = 0.182). The crypto result is a consistent pattern, not a confirmed finding.
 
 ![hurst](results/figures/hurst_null.png)
 
-회색 막대는 섞기 500회의 양측 95% 구간이고, 빨간 점은 단측 p < 0.05다.
+Grey bars: 95% band of 500 shuffles. Red dots: p < 0.05.
 
-### 4-3. 상관차원·리아프노프 지수 (`results/chaos_summary.md`)
+### 4-3. Correlation dimension and Lyapunov exponent (`results/d2_monthly.csv`, `results/d2_daily.csv`, `results/lyapunov.csv`)
 
-| 계열 | N | D2(m=10) 실제 | 섞기 평균 | 위상 무작위화 평균 | p(위상보다 작음) | λ 실제 | λ 위상 평균 | p(λ가 위상보다 큼) |
-|---|---|---|---|---|---|---|---|---|
-| 월간 추세 제거 가격 | 301 | 4.14 | 6.90 | 4.59 | 0.10 | 0.1072 | 0.0974 | 0.25 |
-| 일간 로그수익률 | 2,000 | 6.54 | 6.56 | 7.46 | 0.05 | 0.0423 | 0.0434 | 0.95 |
+**Correlation dimension D2(m), monthly detrended gold price (N = 301)**
 
-- **월간 추세 제거 가격**: 섞은 계열보다는 D2가 낮고(m = 3 – 10에서 모두 p = 0.05) λ가 크다(0.1072 vs 섞기 평균 0.0371, p = 0.05). 원본 결론("섞으면 차원이 계속 늘고 실제는 포화")과 같은 모습이다. 하지만 위상 무작위화 계열과 비교하면 D2(p = 0.10), λ(p = 0.25) 모두 구별되지 않는다. **차이는 비선형 구조가 아니라 선형 자기상관으로 설명된다.**
-- **일간 로그수익률**: D2가 섞은 계열과 같다(6.54 vs 6.56). 위상 무작위화 계열보다는 낮은데(p = 0.05), 섞기와는 차이가 없으므로 시간 구조가 아니라 분포 차이(위상 무작위화는 분포를 정규분포 쪽으로 바꾸고, 실제 수익률은 꼬리가 두껍다)로 보는 것이 맞다. 로그 발산이 첫 스텝에서 바로 포화해 λ 기울기는 의미가 없다.
-- 결론: 금 가격에서 **저차원 카오스의 증거는 찾지 못했다.**
+| m | Actual | Shuffle mean | Phase mean | p (below shuffle) | p (below phase) |
+|---|---|---|---|---|---|
+| 2 | 1.91 | 2.01 | 1.90 | 0.15 | 0.65 |
+| 4 | 3.08 | 3.53 | 3.23 | 0.05 | 0.20 |
+| 6 | 3.53 | 4.83 | 3.94 | 0.05 | 0.05 |
+| 7 | 3.80 | 5.44 | 4.20 | 0.05 | 0.05 |
+| 8 | 3.89 | 5.93 | 4.34 | 0.05 | 0.10 |
+| 10 | 4.14 | 6.90 | 4.59 | 0.05 | 0.10 |
+
+**Correlation dimension D2(m), daily gold log returns (N = 2,000)**
+
+| m | Actual | Shuffle mean | Phase mean | p (below shuffle) | p (below phase) |
+|---|---|---|---|---|---|
+| 4 | 3.59 | 3.62 | 3.74 | 0.20 | 0.05 |
+| 6 | 4.96 | 4.76 | 5.13 | 1.00 | 0.05 |
+| 8 | 5.86 | 5.72 | 6.48 | 0.80 | 0.05 |
+| 10 | 6.54 | 6.56 | 7.46 | 0.55 | 0.05 |
+
+**Largest Lyapunov exponent**
+
+| Series | Actual λ | Shuffle mean [min, max] | p (above shuffle) | Phase mean [min, max] | p (above phase) |
+|---|---|---|---|---|---|
+| Monthly detrended price | 0.1072 | 0.0371 [0.0322, 0.0427] | 0.05 | 0.0974 [0.0868, 0.1105] | 0.25 |
+| Daily log returns | 0.0423 | 0.0440 [0.0417, 0.0474] | 0.90 | 0.0434 [0.0422, 0.0445] | 0.95 |
+
+What this shows:
+
+- **Monthly detrended price.** Against shuffled series it looks like the original conclusion: D2 levels off near 4 while shuffled D2 keeps rising to 6.90 (p = 0.05 from m = 3 to 10), and λ is 2.9 times the shuffled mean (0.1072 vs 0.0371). Against phase-randomized series, which keep the autocorrelation, the gap mostly closes: D2 is lower only at m = 6 and 7 (p = 0.05), not at m = 8 – 10 (p = 0.10), and λ (0.1072) lies inside the phase-randomized range [0.0868, 0.1105]. **The apparent low dimension is explained by linear autocorrelation, not non-linear determinism.**
+- **Daily log returns.** D2 matches the shuffled series (6.54 vs 6.56 at m = 10) and is below the phase-randomized series at every m from 3. Since shuffled and actual agree, the difference is in the return distribution, not in time structure: phase randomization pushes the distribution towards normal, while real returns are fat-tailed. The log-divergence curve saturates at the first step, so λ carries no information here.
+- **Conclusion: no evidence of low-dimensional chaos in gold.**
 
 ![chaos](results/figures/chaos_overview.png)
 
-## 5. 한계
+## 5. Limitations
 
-- **다중 검정**: 허스트 39개, D2 m별 10개를 따로 검정했다. 보정하지 않았다.
-- **R/S의 약점**: 단기 자기상관에도 H가 오른다. 수정 R/S(Lo, 1991)나 DFA로 교차 확인하지 않았다.
-- **대리계열**: 위상 무작위화는 분포까지 바꾼다. 분포를 보존하는 IAAFT 대리계열이 더 엄밀하다. 대리계열 19개라 p값 해상도가 0.05다.
-- **표본 길이**: 월간 금 301개, Ethereum 월간 85개. 상관차원은 짧은 계열에서 낮게 나오는 편향이 있다.
-- **파라미터 선택**: 임베딩 지연 τ, 적합 구간(C 0.001 – 0.1, t 1 – 10)을 고정값으로 썼고 상호정보량·FNN으로 정하지 않았다.
-- **원본 대비 변경**: 원본의 리아프노프 값(0.00121)은 무작위 표본 추출 방식이라 재현되지 않는다. 여기서는 원본 `lyapunov.py`의 Rosenstein 방법을 썼다.
+- **Statistical power.** After correcting for 39 tests nothing is significant, but the monthly series are short (85 – 479 returns) and the null bands are wide. "Not significant" here does not prove "no memory".
+- **R/S is sensitive to short-term autocorrelation.** Modified R/S (Lo, 1991) or detrended fluctuation analysis (DFA) were not used as cross-checks.
+- **Surrogates.** Phase randomization also changes the marginal distribution; IAAFT surrogates, which keep the distribution, would be stricter. With 19 surrogates the p-value resolution is 0.05, and the D2 tests across m were not corrected for multiple testing.
+- **Short series for D2.** 301 monthly observations is small for a correlation dimension, which is biased downward on short series.
+- **Fixed parameters.** Embedding delay τ and the fit ranges (C between 0.001 and 0.1; t from 1 to 10) were fixed, not chosen by mutual information or false nearest neighbours.
+- **Changes from the original.** The original Lyapunov value (0.00121) used random sampling and could not be reproduced; the original `lyapunov.py` Rosenstein method is used instead. The SK hynix Hurst difference is unexplained.
 
-## 6. 재현
+## 6. Reproduce
 
 ```bash
 pip install -r requirements.txt
-python scripts/download_data.py     # data/raw/ 생성 (yfinance, FRED)
-bash scripts/run_all.sh             # 테스트 13개 → 노트북 2개 실행 → results/ 갱신
+python scripts/download_data.py     # creates data/raw/ (yfinance, FRED)
+bash scripts/run_all.sh             # 13 tests, then build and execute the 2 notebooks, refreshing results/
 ```
 
-테스트는 R/S 벡터화가 반복문 구현과 같은지, 원본 값 재현, 로지스틱 사상(λ > 0, 낮은 D2)과 백색잡음(높은 D2) 구분, 위상 무작위화의 스펙트럼 보존을 확인한다. 설정은 [`configs/base.yaml`](configs/base.yaml)에 있다.
+The tests check that the vectorized R/S equals a loop implementation, that original values are reproduced, that the logistic map (λ > 0, low D2) is separated from white noise (high D2), and that phase randomization preserves the power spectrum. Settings are in [`configs/base.yaml`](configs/base.yaml).

@@ -48,7 +48,7 @@ def test_shuffle_test_on_persistent_series():
     assert res["H"] > res["null_hi"] and res["p_value"] < 0.05
 
 
-@pytest.mark.skipif(not (RAW / "S&P 500_1mo.csv").exists(), reason="원본 데이터 없음")
+@pytest.mark.skipif(not (RAW / "S&P 500_1mo.csv").exists(), reason="raw data not found")
 @pytest.mark.parametrize("name,unit,expected", [
     ("S&P 500", "1mo", 0.6102), ("KOSPI", "1mo", 0.5765), ("Bitcoin", "1mo", 0.7886),
     ("S&P 500", "1wk", 0.5547), ("tesla", "1wk", 0.5990),
